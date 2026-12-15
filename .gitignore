@@ -1,0 +1,18 @@
+# NinjaTrader / .NET build artifacts
+bin/
+obj/
+*.dll
+*.pdb
+*.cache
+*.user
+*.suo
+
+# IDE / Editors
+.vs/
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
