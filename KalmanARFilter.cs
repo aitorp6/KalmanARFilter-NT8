@@ -78,7 +78,7 @@ namespace NinjaTrader.NinjaScript.Indicators
         {
             if (State == State.SetDefaults)
             {
-                Description = "Filtro de Kalman basado en modelo autorregresivo integrado ARI(N,1) con bandas de confianza por covarianza y predicción futura.";
+                Description = "State-space Kalman Filter based on a configurable ARI(N,1) autoregressive model with covariance confidence bands and multi-step forecast.";
                 Name = "KalmanARFilter";
                 Calculate = Calculate.OnBarClose;
                 IsOverlay = true;
@@ -853,50 +853,50 @@ namespace NinjaTrader.NinjaScript.Indicators
         #region Properties
         [NinjaScriptProperty]
         [Range(1, 20)]
-        [Display(Name = "AR Order (N)", Description = "Orden N del modelo autorregresivo sobre las diferencias de precio ARI(N,1).", Order = 1, GroupName = "1. AR(N) Model")]
+        [Display(Name = "AR Order (N)", Description = "Order N of the autoregressive model applied to price differences ARI(N,1).", Order = 1, GroupName = "1. AR(N) Model")]
         public int ArOrder { get; set; }
 
         [NinjaScriptProperty]
         [Range(10, 500)]
-        [Display(Name = "Estimation Window", Description = "Número de velas de la ventana móvil para estimar los coeficientes AR(N) por OLS-Ridge.", Order = 2, GroupName = "1. AR(N) Model")]
+        [Display(Name = "Estimation Window", Description = "Rolling window size (bars) used to estimate AR(N) coefficients via Ridge OLS.", Order = 2, GroupName = "1. AR(N) Model")]
         public int EstimationWindow { get; set; }
 
         [NinjaScriptProperty]
-        [Display(Name = "Include Intercept (Drift)", Description = "Incluye término constante de deriva c en la ecuación AR(N).", Order = 3, GroupName = "1. AR(N) Model")]
+        [Display(Name = "Include Intercept (Drift)", Description = "Includes a constant drift term c in the AR(N) difference equation.", Order = 3, GroupName = "1. AR(N) Model")]
         public bool IncludeIntercept { get; set; }
 
         [NinjaScriptProperty]
         [Range(0.0001, 10.0)]
-        [Display(Name = "Ridge Lambda", Description = "Factor de regularización Ridge (escala-invariante) para estabilizar la estimación OLS.", Order = 4, GroupName = "1. AR(N) Model")]
+        [Display(Name = "Ridge Lambda", Description = "Scale-invariant Ridge regularization factor to stabilize OLS estimation.", Order = 4, GroupName = "1. AR(N) Model")]
         public double RidgeLambda { get; set; }
 
         [NinjaScriptProperty]
         [Range(0.1, 0.99)]
-        [Display(Name = "Max AR Stability Sum", Description = "Límite máximo de suma(|phi_i|) para garantizar estacionariedad en la predicción multi-paso.", Order = 5, GroupName = "1. AR(N) Model")]
+        [Display(Name = "Max AR Stability Sum", Description = "Maximum bound on sum(|phi_i|) to guarantee stationarity for multi-step forecasting.", Order = 5, GroupName = "1. AR(N) Model")]
         public double MaxArSum { get; set; }
 
         [NinjaScriptProperty]
         [Range(0.001, 100.0)]
-        [Display(Name = "Process Noise Multiplier (Q)", Description = "Multiplicador sobre la varianza residual adaptativa para el ruido de proceso Q.", Order = 1, GroupName = "2. Kalman & Confidence")]
+        [Display(Name = "Process Noise Multiplier (Q)", Description = "Multiplier applied to adaptive residual variance for process noise Q.", Order = 1, GroupName = "2. Kalman & Confidence")]
         public double ProcessNoiseMultiplier { get; set; }
 
         [NinjaScriptProperty]
         [Range(0.001, 100.0)]
-        [Display(Name = "Measurement Noise Multiplier (R)", Description = "Multiplicador sobre la varianza residual adaptativa para el ruido de medición R.", Order = 2, GroupName = "2. Kalman & Confidence")]
+        [Display(Name = "Measurement Noise Multiplier (R)", Description = "Multiplier applied to adaptive residual variance for observation noise R.", Order = 2, GroupName = "2. Kalman & Confidence")]
         public double MeasurementNoiseMultiplier { get; set; }
 
         [NinjaScriptProperty]
         [Range(0.1, 5.0)]
-        [Display(Name = "Confidence Multiplier (k)", Description = "Multiplicador de desviación estándar para las bandas (1.96 ≈ 95%, 2.0 ≈ 95.4%).", Order = 3, GroupName = "2. Kalman & Confidence")]
+        [Display(Name = "Confidence Multiplier (k)", Description = "Standard deviation multiplier for confidence bands (1.96 ≈ 95%, 2.0 ≈ 95.4%).", Order = 3, GroupName = "2. Kalman & Confidence")]
         public double ConfidenceMultiplier { get; set; }
 
         [NinjaScriptProperty]
-        [Display(Name = "Include Obs Noise (R) in Bands", Description = "False: covarianza pura del estado sqrt(P00). True: intervalo de predicción del precio observado sqrt(P00 + R).", Order = 4, GroupName = "2. Kalman & Confidence")]
+        [Display(Name = "Include Obs Noise (R) in Bands", Description = "False: pure state covariance sqrt(P00). True: observed price prediction interval sqrt(P00 + R).", Order = 4, GroupName = "2. Kalman & Confidence")]
         public bool IncludeObservationNoiseInBands { get; set; }
 
         [NinjaScriptProperty]
         [Range(1, 50)]
-        [Display(Name = "Forecast Horizon (H)", Description = "Número de velas futuras proyectadas hacia el margen derecho del gráfico.", Order = 1, GroupName = "3. Forecast")]
+        [Display(Name = "Forecast Horizon (H)", Description = "Number of future bars projected into the right chart margin.", Order = 1, GroupName = "3. Forecast")]
         public int ForecastHorizon { get; set; }
 
         [Display(Name = "Show Historical Band Fill", Order = 1, GroupName = "4. Visuals")]

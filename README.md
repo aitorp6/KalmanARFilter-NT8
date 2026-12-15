@@ -1,67 +1,67 @@
-# KalmanARFilter para NinjaTrader 8
+# KalmanARFilter for NinjaTrader 8
 
-Indicador para **NinjaTrader 8** basado en un **Filtro de Kalman en espacio de estados** con modelo autorregresivo integrado configurable de orden $N$ — **$\text{ARI}(N, 1)$**.
+A **NinjaTrader 8** indicator implementing a **State-Space Kalman Filter** driven by a configurable order-$N$ integrated autoregressive model — **$\text{ARI}(N, 1)$**.
 
-Muestra directamente sobre el gráfico de precio:
-- El **precio filtrado** en velas históricas (`Filtered`).
-- Las **bandas de confianza históricas** derivadas de la matriz de covarianzas $\mathbf{P}_{t|t}$ (`UpperBand` / `LowerBand`) con relleno semitransparente.
-- Una **predicción a $H$ velas futuras** proyectada en el margen derecho del gráfico junto con su **cono de confianza sombreado** (renderizado con SharpDX).
+It renders directly on the price panel:
+- The **filtered price** across historical bars (`Filtered`).
+- **Historical confidence bands** derived from the state covariance matrix $\mathbf{P}_{t|t}$ (`UpperBand` / `LowerBand`) with semi-transparent fill.
+- An **$H$-bar future forecast** projected into the right chart margin along with its **shaded confidence cone** (SharpDX `OnRender`).
 
 ---
 
-## Modelo matemático
+## Mathematical Model
 
-Sea $y_t$ el precio observado en la vela $t$, $p_t$ el precio latente filtrado y $d_t = p_t - p_{t-1}$ su primera diferencia. El indicador modela $d_t$ como un proceso $\text{AR}(N)$ con deriva opcional $c$:
+Let $y_t$ be the observed price at bar $t$, $p_t$ the latent filtered price, and $d_t = p_t - p_{t-1}$ its first difference. The filter models $d_t$ as an $\text{AR}(N)$ process with optional drift $c$:
 
 $$d_t = c + \sum_{i=1}^{N} \phi_i d_{t-i} + w_t, \qquad w_t \sim \mathcal{N}(0, Q_t)$$
 
 $$p_t = p_{t-1} + d_t$$
 
-### Espacio de estados
-- **Vector de estado**: $\mathbf{x}_t = [p_t, d_t, d_{t-1}, \dots, d_{t-N+1}]^\top \in \mathbb{R}^{N+1}$
-- **Ecuación de transición**: $\mathbf{x}_t = \mathbf{F}_t \mathbf{x}_{t-1} + \mathbf{u}_t + \mathbf{G} w_t$
-- **Ecuación de observación**: $y_t = \mathbf{H} \mathbf{x}_t + v_t$, con $\mathbf{H} = [1, 0, \dots, 0]$ y $v_t \sim \mathcal{N}(0, R_t)$
+### State-Space Formulation
+- **State vector**: $\mathbf{x}_t = [p_t, d_t, d_{t-1}, \dots, d_{t-N+1}]^\top \in \mathbb{R}^{N+1}$
+- **Transition equation**: $\mathbf{x}_t = \mathbf{F}_t \mathbf{x}_{t-1} + \mathbf{u}_t + \mathbf{G} w_t$
+- **Observation equation**: $y_t = \mathbf{H} \mathbf{x}_t + v_t$, with $\mathbf{H} = [1, 0, \dots, 0]$ and $v_t \sim \mathcal{N}(0, R_t)$
 
-### Características técnicas
-- **Estimación online $\text{AR}(N)$**: en cada nueva vela se recalibran $\phi_1 \dots \phi_N$ (y $c$) mediante OLS con regularización **Ridge escala-invariante** sobre una ventana móvil de $W$ velas (resuelto por descomposición de Cholesky, estrictamente causal hasta $t-1$).
-- **Guardia de estacionariedad**: limita $\sum |\phi_i| \le \text{MaxArSum}$ para evitar divergencias en la predicción multi-paso.
-- **Ruidos $Q_t$ y $R_t$ adaptativos**: escalados automáticamente a partir de la varianza residual de la ventana móvil mediante multiplicadores configurables.
-- **Estabilidad numérica**: actualización de covarianza en **forma estabilizada de Joseph** y soporte seguro tanto en `OnBarClose` como en `OnEachTick` / `OnPriceChange` sin doble actualización intravela.
-- **Predicción multi-paso ($h = 1 \dots H$)**: propagación en lazo abierto de $\hat{\mathbf{x}}_{t+h|t}$ y $\mathbf{P}_{t+h|t}$ renderizada con `SharpDX.Direct2D1`.
+### Technical Highlights
+- **Online $\text{AR}(N)$ estimation**: on every new bar, $\phi_1 \dots \phi_N$ (and $c$) are re-estimated via **scale-invariant Ridge OLS** over a rolling window of $W$ bars (solved with Cholesky decomposition, strictly causal up to $t-1$).
+- **Stationarity guard**: enforces $\sum |\phi_i| \le \text{MaxArSum}$ to prevent divergence during multi-step forecasting.
+- **Adaptive $Q_t$ and $R_t$**: automatically scaled from the rolling-window residual variance via configurable multipliers.
+- **Numerical stability**: covariance updates use the **Joseph stabilized form**, and intra-bar updates cleanly recompute from the previous bar's committed state (safe for `OnBarClose`, `OnEachTick`, and `OnPriceChange`).
+- **Multi-step forecast ($h = 1 \dots H$)**: open-loop propagation of $\hat{\mathbf{x}}_{t+h|t}$ and $\mathbf{P}_{t+h|t}$ rendered with `SharpDX.Direct2D1`.
 
 ---
 
-## Parámetros configurables
+## Parameters
 
-| Grupo | Parámetro | Por defecto | Descripción |
+| Group | Parameter | Default | Description |
 | :--- | :--- | :---: | :--- |
-| **1. AR(N) Model** | `ArOrder` ($N$) | `3` | Orden del modelo autorregresivo (1–20) |
-| | `EstimationWindow` | `60` | Velas de la ventana móvil para OLS-Ridge |
-| | `IncludeIntercept` | `true` | Incluye término constante de deriva $c$ |
-| | `RidgeLambda` | `0.05` | Regularización Ridge escala-invariante |
-| | `MaxArSum` | `0.95` | Límite de estabilidad $\sum \|\phi_i\|$ |
-| **2. Kalman & Confidence** | `ProcessNoiseMultiplier` | `0.25` | Multiplicador adaptativo para $Q$ |
-| | `MeasurementNoiseMultiplier` | `1.0` | Multiplicador adaptativo para $R$ |
-| | `ConfidenceMultiplier` | `1.96` | Sigmas de confianza ($1.96 \approx 95\%$) |
-| | `IncludeObservationNoiseInBands` | `false` | `false`: $\sqrt{P_{0,0}}$ (estado); `true`: $\sqrt{P_{0,0}+R}$ (precio observado) |
-| **3. Forecast** | `ForecastHorizon` ($H$) | `8` | Número de velas futuras proyectadas |
-| **4. Visuals** | Colores y opacidades | — | Configuración visual del relleno histórico y del cono futuro |
+| **1. AR(N) Model** | `ArOrder` ($N$) | `3` | Autoregressive order (1–20) |
+| | `EstimationWindow` | `60` | Rolling window (bars) for Ridge OLS |
+| | `IncludeIntercept` | `true` | Includes constant drift term $c$ |
+| | `RidgeLambda` | `0.05` | Scale-invariant Ridge regularization factor |
+| | `MaxArSum` | `0.95` | Stability bound on $\sum \|\phi_i\|$ |
+| **2. Kalman & Confidence** | `ProcessNoiseMultiplier` | `0.25` | Adaptive multiplier for process noise $Q$ |
+| | `MeasurementNoiseMultiplier` | `1.0` | Adaptive multiplier for observation noise $R$ |
+| | `ConfidenceMultiplier` | `1.96` | Standard deviation multiplier ($1.96 \approx 95\%$) |
+| | `IncludeObservationNoiseInBands` | `false` | `false`: $\sqrt{P_{0,0}}$ (state); `true`: $\sqrt{P_{0,0}+R}$ (observed price) |
+| **3. Forecast** | `ForecastHorizon` ($H$) | `8` | Future bars projected into the right margin |
+| **4. Visuals** | Colors & opacities | — | Customization for historical fill, forecast line, and cone |
 
 ---
 
-## Instalación en NinjaTrader 8
+## Installation in NinjaTrader 8
 
-1. Copia el archivo `KalmanARFilter.cs` en tu carpeta de indicadores de NinjaTrader 8:
+1. Copy `KalmanARFilter.cs` into your NinjaTrader 8 custom indicators folder:
    ```
    Documents\NinjaTrader 8\bin\Custom\Indicators\KalmanARFilter.cs
    ```
-2. Abre el **NinjaScript Editor** en NinjaTrader 8 y pulsa **F5** para compilar.
-3. En cualquier gráfico, abre **Indicators** (`Ctrl+I`) y añade **KalmanARFilter**.
+2. Open the **NinjaScript Editor** in NinjaTrader 8 and press **F5** to compile.
+3. On any chart, open **Indicators** (`Ctrl+I`) and add **KalmanARFilter**.
 
-> **Consejo visual**: para ver correctamente el cono de predicción de $H$ velas a la derecha de la última vela, aumenta el margen derecho en *Chart Properties → Right side margin* (por ejemplo, `80–120` px).
+> **Chart tip**: to clearly see the $H$-bar forecast cone to the right of the last bar, increase the chart's **Right side margin** (*Chart Properties → Right side margin*, e.g. `80–120` px).
 
 ---
 
-## Licencia
+## License
 
-Distribuido bajo licencia [MIT](LICENSE).
+Distributed under the [MIT License](LICENSE).
